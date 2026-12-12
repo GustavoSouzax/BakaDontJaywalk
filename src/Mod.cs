@@ -20,7 +20,7 @@ namespace BakaDontJaywalk
                 updates.UpdateAt<Crossings>(SystemUpdatePhase.ToolUpdate);
                 updates.UpdateAt<CrossingTool>(SystemUpdatePhase.ToolUpdate);
                 updates.UpdateAt<CrossingPanel>(SystemUpdatePhase.UIUpdate);
-                Log.Info("Baka! Don’t Jaywalk! 0.2.4-dev");
+                Log.Info("Baka! Don’t Jaywalk! 0.2.5");
             }
             catch
             {

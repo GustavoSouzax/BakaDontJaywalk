@@ -8,6 +8,7 @@ function host(state) {
     let expanded, render;
     const api = {
         bindValue(group, name) {
+            if (group === "app" && name === "activeLocale") return "locale";
             assert.equal(group, "BakaDontJaywalk");
             assert.ok(Object.hasOwn(state, name), name);
             return name;
@@ -39,7 +40,7 @@ function host(state) {
     }
     return { read, messages };
 }
-const initial = { active: true, mode: 0, part: 0, blocked: false, connections: 0 };
+const initial = { locale: "pt-BR", active: true, mode: 0, part: 0, blocked: false, connections: 0 };
 test("ícone fixo e fechar pelo cabeçalho", () => {
     const state = { ...initial, active: false }, panel = host(state);
     const controls = panel.read().buttons;
@@ -86,4 +87,16 @@ test("os três modos mantêm comandos e seleção distintos", () => {
         buttons.get(label).onClick();
     }
     assert.deepEqual(panel.messages, [0, 1, 2].map(i => ["BakaDontJaywalk", "setMode", i]));
+});
+
+test("panel follows the game locale and falls back to English", () => {
+    const state = { ...initial, locale: "en-US", part: 4, blocked: true, connections: 2 };
+    const panel = host(state);
+    assert.match(panel.read().text, /Intersection crosswalk\n● Blocked\n2 crossing connections/);
+    panel.read().buttons.get("Allow").onClick();
+    assert.deepEqual(panel.messages, [["BakaDontJaywalk", "setMode", 2]]);
+    state.locale = "pt-BR";
+    assert.ok(panel.read().buttons.has("Permitir"));
+    state.locale = "ja-JP";
+    assert.ok(panel.read().buttons.has("Allow"));
 });

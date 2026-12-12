@@ -3,7 +3,7 @@
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>BakaDontJaywalk</AssemblyName>
     <LangVersion>latest</LangVersion>
-    <Version>0.2.4</Version>
+    <Version>0.2.5</Version>
     <PublishConfigurationPath>Properties\PublishConfiguration.xml</PublishConfigurationPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <ToolchainPath>$(CSII_TOOLPATH)</ToolchainPath>

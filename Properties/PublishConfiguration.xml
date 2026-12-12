@@ -1,7 +1,33 @@
 <Publish>
   <DisplayName Value="Baka! Don’t Jaywalk!" />
-  <ShortDescription Value="Escolha onde os pedestres podem atravessar. Bloqueie uma faixa do cruzamento ou as travessias de um trecho de rua." />
-  <LongDescription Value="Controle onde os pedestres atravessam na sua cidade. Aponte para a faixa de um dos lados do cruzamento ou para o trecho entre dois cruzamentos. A ferramenta identifica o alvo e mostra quantas conexões de travessia encontrou.&#10;&#10;Ao bloquear, o mod pede uma nova rota aos pedestres que ainda passariam por ali. Quem já entrou na faixa pode terminar de atravessar. Para direcionar o fluxo a uma passarela, conecte as duas extremidades às calçadas.&#10;&#10;Abra a ferramenta pelo ícone de faixa de pedestres. As bolinhas em ciano indicam o alvo sob o cursor. As vermelhas mostram os bloqueios salvos enquanto a ferramenta está aberta. Escolha Bloquear ou Permitir e aplique com o clique esquerdo. O clique direito libera o alvo, e Esc fecha a ferramenta." />
-  <ModVersion Value="0.2.4" />
+  <ShortDescription Value="Choose where pedestrians can cross. Block individual crosswalks at intersections or crossings along a road segment." />
+  <LongDescription>## English (US)
+
+Interface languages: English and Brazilian Portuguese.
+
+With Baka! Don't Jaywalk!, you choose where pedestrians can cross in Cities: Skylines II. Block a single crosswalk while keeping the others open, or restrict crossings along a road segment.
+
+The tool highlights the crosswalk or road segment under your cursor in cyan. Blocked crossings and segments appear in red while the tool is open. Restrictions are saved with your city.
+
+When you block a crossing, the mod asks affected pedestrians to find a new route. Anyone already crossing can finish. To direct pedestrians to a footbridge, connect both ends to the sidewalks.
+
+## Português (Brasil)
+
+Idiomas da interface: inglês e português brasileiro.
+
+Com o Baka! Don't Jaywalk!, você escolhe onde os pedestres podem atravessar em Cities: Skylines II. Dá para bloquear uma única faixa e manter as outras livres, ou restringir as travessias ao longo de um trecho de rua.
+
+A ferramenta identifica a faixa ou o trecho sob o cursor e destaca a seleção em ciano. Os bloqueios aparecem em vermelho enquanto a ferramenta está aberta e ficam salvos com a cidade.
+
+Ao aplicar um bloqueio, o mod solicita uma nova rota para os pedestres afetados. Quem já começou a atravessar pode terminar. Se quiser direcionar os pedestres para uma passarela, conecte as duas extremidades às calçadas.</LongDescription>
+  <ModVersion Value="0.2.5" />
   <Dependency Id="74417" />
+  <Tag Value="Code Mod" />
+  <GameVersion Value="1.7.0f1" />
+  <Thumbnail Value="Properties/Thumbnail.png" />
+  <Screenshot Value="Properties/01-faixa-livre.jpg" />
+  <Screenshot Value="Properties/02-faixa-bloqueada.jpg" />
+  <Screenshot Value="Properties/03-bloqueios-visiveis.jpg" />
+  <Screenshot Value="Properties/04-trecho-passarela.jpg" />
+  <ExternalLink Type="github" Url="https://github.com/GustavoSouzax/BakaDontJaywalk" />
 </Publish>
