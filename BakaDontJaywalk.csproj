@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>BakaDontJaywalk</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Version>0.2.4</Version>
+    <PublishConfigurationPath>Properties\PublishConfiguration.xml</PublishConfigurationPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ToolchainPath>$(CSII_TOOLPATH)</ToolchainPath>
+    <ToolchainPath Condition="'$(ToolchainPath)' == '' and '$(OS)' == 'Windows_NT'">$([System.Environment]::GetEnvironmentVariable('CSII_TOOLPATH', 'User'))</ToolchainPath>
+  </PropertyGroup>
+  <Import Project="$(ToolchainPath)\Mod.props" />
+  <Import Project="$(ToolchainPath)\Mod.targets" />
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <Reference Include="Game;Colossal.Core;Colossal.Logging;Colossal.Mathematics;Colossal.UI;Colossal.UI.Binding;Colossal.Collections;Unity.InputSystem;Unity.Burst;Unity.Collections;Unity.Entities;Unity.Mathematics;UnityEngine.CoreModule" Private="false" />
+    <PackageReference Include="Lib.Harmony" Version="2.2.2" />
+    <None Update="images\BakaDontJaywalk-Pedestre.svg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="UI\BakaDontJaywalk.mjs" CopyToOutputDirectory="PreserveNewest" TargetPath="BakaDontJaywalk.mjs" />
+  </ItemGroup>
+  <Target Name="DeployCrossingPanel" AfterTargets="DeployWIP" Condition="'$(DeployDir)' != ''">
+    <Copy SourceFiles="UI\BakaDontJaywalk.mjs" DestinationFolder="$(DeployDir)" />
+  </Target>
+</Project>

@@ -1,0 +1,7 @@
+<Publish>
+  <DisplayName Value="Baka! Don’t Jaywalk!" />
+  <ShortDescription Value="Escolha onde os pedestres podem atravessar. Bloqueie uma faixa do cruzamento ou as travessias de um trecho de rua." />
+  <LongDescription Value="Controle onde os pedestres atravessam na sua cidade. Aponte para a faixa de um dos lados do cruzamento ou para o trecho entre dois cruzamentos. A ferramenta identifica o alvo e mostra quantas conexões de travessia encontrou.&#10;&#10;Ao bloquear, o mod pede uma nova rota aos pedestres que ainda passariam por ali. Quem já entrou na faixa pode terminar de atravessar. Para direcionar o fluxo a uma passarela, conecte as duas extremidades às calçadas.&#10;&#10;Abra a ferramenta pelo ícone de faixa de pedestres. As bolinhas em ciano indicam o alvo sob o cursor. As vermelhas mostram os bloqueios salvos enquanto a ferramenta está aberta. Escolha Bloquear ou Permitir e aplique com o clique esquerdo. O clique direito libera o alvo, e Esc fecha a ferramenta." />
+  <ModVersion Value="0.2.4" />
+  <Dependency Id="74417" />
+</Publish>
