@@ -9,20 +9,33 @@ using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine.InputSystem;
+using Game.Input;
 using Color = UnityEngine.Color;
 
 namespace BakaDontJaywalk
 {
     public partial class CrossingTool : ToolBaseSystem
     {
-        internal enum Operation { Inspect, Block, Allow, RestoreRoad }
-        internal Operation Mode;
-        internal RoadPart HoverPart { get; private set; }
+        private const float SelectionRadius = 6f;
+        private const float AmbiguityTolerance = 0.25f;
+        private const float NodeRadius = 20f;
+        internal enum Operation { Inspect, Block, Allow, RestoreRoad, BlockIntersection }
+        internal Operation Mode { get; private set; }
+        internal int HoverPart { get; private set; }
         internal bool HoverBlocked { get; private set; }
         internal int HoverConnections { get; private set; }
+        internal int HoverFiltered { get; private set; }
+        internal bool Continuous { get; private set; }
+        internal int Feedback => UnityEngine.Time.unscaledTime < feedbackUntil ? feedback : 0;
+        private float feedbackUntil;
+        private int feedback;
+        private bool dragging, requestUndo, requestClear;
+        private Target previous;
         private readonly List<Entity> lanes = new List<Entity>();
+        private readonly List<Target> arms = new List<Target>();
         private Crossings rules;
         private OverlayRenderSystem overlays;
+        private CameraUpdateSystem cameras;
 
         public override string toolID => "BakaDontJaywalk";
         public override PrefabBase GetPrefab() => null;
@@ -33,23 +46,28 @@ namespace BakaDontJaywalk
             base.OnCreate();
             rules = World.GetOrCreateSystemManaged<Crossings>();
             overlays = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
+            cameras = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
         }
 
         protected override void OnStartRunning()
         {
             base.OnStartRunning();
-            applyAction.shouldBeEnabled = true;
-            secondaryApplyAction.shouldBeEnabled = true;
+            applyAction.shouldBeEnabled = secondaryApplyAction.shouldBeEnabled = true;
+            Mod.Settings?.SetUndoEnabled(true);
             Mode = Operation.Inspect;
+            cacheRevision = -1;
+            feedback = 0;
         }
 
         protected override void OnStopRunning()
         {
-            applyAction.shouldBeEnabled = false;
-            secondaryApplyAction.shouldBeEnabled = false;
-            HoverPart = RoadPart.None;
+            FinishStroke();
+            applyAction.shouldBeEnabled = secondaryApplyAction.shouldBeEnabled = false;
+            Mod.Settings?.SetUndoEnabled(false);
+            requestUndo = requestClear = false;
+            HoverPart = HoverConnections = HoverFiltered = 0;
             HoverBlocked = false;
-            HoverConnections = 0;
+            markers.Clear();
             base.OnStopRunning();
         }
 
@@ -62,6 +80,53 @@ namespace BakaDontJaywalk
         }
 
         internal void ExitTool() => m_ToolSystem.activeTool = World.GetOrCreateSystemManaged<DefaultToolSystem>();
+        internal void Undo() => requestUndo = true;
+        internal void ClearAll() => requestClear = true;
+
+        internal void SetMode(Operation mode)
+        {
+            FinishStroke();
+            Mode = mode;
+            feedback = 0;
+        }
+
+        internal void SetContinuous(bool value)
+        {
+            FinishStroke();
+            Continuous = value;
+        }
+
+        private void Notify(int message)
+        {
+            feedback = message;
+            feedbackUntil = UnityEngine.Time.unscaledTime + 2.5f;
+        }
+
+        private void FinishStroke()
+        {
+            if (dragging) rules.EndEdit();
+            dragging = false;
+            previous = default;
+        }
+
+        private bool ProcessCommands()
+        {
+            bool undo = requestUndo || (InputManager.instance?.hasInputFieldFocus != true &&
+                Mod.Settings?.UndoAction?.WasPressedThisFrame() == true);
+            if (!undo && !requestClear) return false;
+            FinishStroke();
+            if (undo)
+            {
+                if (rules.Undo()) Notify(1);
+            }
+            else if (rules.HasRules)
+            {
+                rules.ClearAll();
+                Notify(2);
+            }
+            requestUndo = requestClear = false;
+            return true;
+        }
 
         protected override JobHandle OnUpdate(JobHandle inputDeps)
         {
@@ -70,108 +135,145 @@ namespace BakaDontJaywalk
                 ExitTool();
                 return inputDeps;
             }
-            var target = GetRaycastResult(out Entity hit, out RaycastHit info) && rules.Live(hit)
-                ? Pick(hit, info.m_HitPosition) : default;
-            bool segment = target.Valid && target.Part == RoadPart.Interior;
-            bool restore = Mode == Operation.RestoreRoad;
-            bool actionable = target.Valid && (!restore || segment);
-            if (target.Valid && secondaryApplyAction.WasPressedThisFrame())
-            {
-                if (rules.Blocked(target)) Apply(target, false);
-            }
-            else if (actionable && applyAction.WasPressedThisFrame())
-            {
-                if (restore)
-                {
-                    foreach (RoadPart part in Target.AllParts)
-                        Apply(new Target(target.Road, part), false);
-                }
-                else if (Mode == Operation.Block || Mode == Operation.Allow)
-                    Apply(target, Mode == Operation.Block);
-            }
+            if (dragging && (!applyAction.IsPressed() || applyAction.WasReleasedThisFrame())) FinishStroke();
+            bool command = ProcessCommands();
+            bool hitMap = GetRaycastResult(out Entity hit, out RaycastHit info) && rules.Live(hit);
+            var target = hitMap ? Pick(hit, info.m_HitPosition) : default;
+            bool group = Mode == Operation.BlockIntersection;
+            arms.Clear();
+            if (group && hitMap) FindArms(hit, info.m_HitPosition, target);
+            if (!command) HandleClick(target, group);
 
-            HoverPart = target.Part;
-            HoverBlocked = target.Valid && rules.Blocked(target);
-            HoverConnections = 0;
-            if (!target.Valid && !rules.HasRules) return inputDeps;
+            HoverPart = HoverConnections = HoverFiltered = 0;
+            HoverBlocked = false;
+            if (group && arms.Count > 0)
+            {
+                HoverPart = 8; // Panel-only aggregate, never saved as a RoadPart.
+                HoverBlocked = true;
+                foreach (var arm in arms)
+                {
+                    HoverBlocked &= rules.Blocked(arm);
+                    Count(arm);
+                }
+            }
+            else if (!group && target.Valid)
+            {
+                HoverPart = (int)target.Part;
+                HoverBlocked = rules.Blocked(target);
+                Count(target);
+            }
+            if (HoverPart == 0 && !rules.HasRules) return inputDeps;
+
             var overlay = overlays.GetBuffer(out JobHandle writers);
             writers.Complete();
             DrawBlocked(overlay);
-            if (!target.Valid) return inputDeps;
-            rules.Collect(target, lanes);
-            HoverConnections = lanes.Count;
-            if (!actionable) return inputDeps;
-
             var hover = new Color(0.2f, 0.9f, 1f);
-            if (restore)
+            if (group)
+            {
+                foreach (var arm in arms) DrawTarget(overlay, arm, hover, 0.85f);
+            }
+            else if (target.Valid && Mode == Operation.RestoreRoad)
             {
                 foreach (RoadPart part in Target.AllParts)
                     DrawTarget(overlay, new Target(target.Road, part), hover, 0.6f);
             }
-            else
-            {
-                DrawTarget(overlay, target, hover, HoverBlocked ? 0.85f : 1.2f);
-            }
+            else if (target.Valid) DrawTarget(overlay, target, hover, HoverBlocked ? 0.85f : 1.2f);
             return inputDeps;
         }
 
-        private void Apply(Target target, bool blocked)
+        private void Count(Target target)
         {
             rules.Collect(target, lanes);
-            rules.SetBlocked(target, blocked, lanes);
+            HoverConnections += lanes.Count;
+            HoverFiltered += rules.CountFiltered(lanes);
         }
 
-        private void DrawBlocked(OverlayRenderSystem.Buffer overlay)
+        private void HandleClick(Target target, bool group)
         {
-            if (!rules.HasRules) return;
-            var red = new Color(1f, 0.24f, 0.16f);
-            using (var roads = rules.GetRestrictedRoads())
+            if (secondaryApplyAction.WasPressedThisFrame())
             {
-                foreach (Entity road in roads)
+                FinishStroke();
+                if (target.Valid && (!group || arms.Contains(target)) && rules.Blocked(target))
                 {
-                    if (!rules.IsRoad(road)) continue;
-                    var parts = EntityManager.GetComponentData<CrossingRestriction>(road).Parts;
-                    foreach (RoadPart part in Target.AllParts)
-                        if ((parts & part) != 0)
-                            DrawTarget(overlay, new Target(road, part), red, 1.6f);
+                    rules.BeginEdit();
+                    rules.SetBlocked(target, false);
+                    rules.EndEdit();
+                    feedback = 0;
                 }
-            }
-        }
-
-        private void DrawTarget(OverlayRenderSystem.Buffer overlay, Target target, Color color, float width)
-        {
-            var road = EntityManager.GetComponentData<Curve>(target.Road).m_Bezier;
-            if (target.Part == RoadPart.Interior)
-            {
-                DrawDots(overlay, road, color, width);
                 return;
             }
-            rules.Collect(target, lanes);
-            foreach (var lane in lanes)
-                DrawDots(overlay, EntityManager.GetComponentData<Curve>(lane).m_Bezier, color, width);
-            // A saved end rule may temporarily have no lanes after a road upgrade.
-            if (lanes.Count == 0)
-                overlay.DrawCircle(color, target.Part == RoadPart.Start ? road.a : road.d, 2f * width);
+            bool pressed = applyAction.WasPressedThisFrame();
+            if (group)
+            {
+                if (!pressed) return;
+                if (arms.Count == 0) { Notify(3); return; }
+                rules.BeginEdit();
+                foreach (var arm in arms) rules.SetBlocked(arm, true);
+                rules.EndEdit();
+                Notify(4);
+                return;
+            }
+            if (!target.Valid || Mode == Operation.Inspect) return;
+            if (Mode == Operation.RestoreRoad)
+            {
+                if (!pressed) return;
+                rules.BeginEdit();
+                foreach (RoadPart part in Target.AllParts) rules.SetBlocked(new Target(target.Road, part), false);
+                rules.EndEdit();
+                feedback = 0;
+                return;
+            }
+            if (pressed)
+            {
+                FinishStroke();
+                rules.BeginEdit();
+                dragging = Continuous && applyAction.IsPressed();
+            }
+            else if (!dragging || previous.Matches(target)) return;
+            rules.SetBlocked(target, Mode == Operation.Block);
+            feedback = 0;
+            previous = target;
+            if (!dragging) rules.EndEdit();
         }
 
-        private static void DrawDots(OverlayRenderSystem.Buffer overlay, Bezier4x3 curve, Color color, float diameter)
+        private void FindArms(Entity hit, float3 point, Target target)
         {
-            // Use the same positions for the red and cyan layers, including on short crossings.
-            float length = math.distance(curve.a, curve.b) + math.distance(curve.b, curve.c)
-                + math.distance(curve.c, curve.d);
-            int intervals = math.clamp((int)(length / 2.8f), 1, 16);
-            for (int i = 0; i <= intervals; i++)
-                overlay.DrawCircle(color, MathUtils.Position(curve, (float)i / intervals), diameter);
+            Entity node = Entity.Null;
+            if (target.Valid && target.Part != RoadPart.Interior) node = target.Owner(EntityManager);
+            else if (EntityManager.HasComponent<Node>(hit)) node = hit;
+            else if (target.Valid)
+            {
+                var edge = EntityManager.GetComponentData<Edge>(target.Road);
+                float start = DistanceToNode(edge.m_Start, point), end = DistanceToNode(edge.m_End, point);
+                if (math.min(start, end) > NodeRadius || math.abs(start - end) < AmbiguityTolerance) return;
+                node = start < end ? edge.m_Start : edge.m_End;
+            }
+            if (!rules.Live(node) || !EntityManager.HasBuffer<SubLane>(node)) return;
+            var list = EntityManager.GetBuffer<SubLane>(node, true);
+            for (int i = 0; i < list.Length; i++)
+            {
+                var arm = rules.TargetOf(list[i].m_SubLane);
+                if (arm.Valid && arm.Part != RoadPart.Interior && arm.Owner(EntityManager) == node &&
+                    !arms.Contains(arm)) arms.Add(arm);
+            }
         }
+
+        private float DistanceToNode(Entity node, float3 point) =>
+            rules.Live(node) && EntityManager.HasComponent<Node>(node)
+                ? math.distance(point, EntityManager.GetComponentData<Node>(node).m_Position)
+                : float.PositiveInfinity;
 
         private Target Pick(Entity hit, float3 position)
         {
             var direct = rules.TargetOf(hit);
-            if (direct.Valid) return direct;
+            if (direct.Valid && Mode != Operation.RestoreRoad) return direct;
             if (EntityManager.HasComponent<Owner>(hit) && !EntityManager.HasComponent<Edge>(hit)
                 && !EntityManager.HasComponent<Node>(hit))
                 hit = EntityManager.GetComponentData<Owner>(hit).m_Owner;
             bool road = rules.IsRoad(hit);
+            // In restore mode the road wins even if both crosswalks are within reach.
+            if (Mode == Operation.RestoreRoad)
+                return road ? new Target(hit, RoadPart.Interior) : default;
 
             var nearest = new NearbyCrossings();
             if (road)
@@ -193,11 +295,11 @@ namespace BakaDontJaywalk
             internal Target First;
             internal float Distance;
             private float secondDistance;
-            internal bool Ambiguous => secondDistance - Distance < 0.25f;
+            internal bool Ambiguous => secondDistance - Distance < AmbiguityTolerance;
 
             internal void Consider(Target target, float distanceSquared)
             {
-                if (distanceSquared > 36f) return;
+                if (distanceSquared > SelectionRadius * SelectionRadius) return;
                 float distance = math.sqrt(distanceSquared);
                 if (!First.Valid)
                 {

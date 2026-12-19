@@ -1,15 +1,15 @@
 using Game.Pathfind;
 using HarmonyLib;
+using Unity.Collections;
+using Unity.Entities;
 using Unity.Jobs;
 
 namespace BakaDontJaywalk
 {
-    // Amend only graph writes for this world, after the jobs producing the batch
-    // have finished. The queue retains ownership of both native arrays.
     internal static class RouteFilter
     {
-        // CreateEdgesJob skips a specification with no methods. Keep the identity of
-        // pedestrian-only edges so the game can reconnect them on a later update.
+        // Keep a pedestrian-only edge addressable for the next update. A zero
+        // method mask would make CreateEdgesJob skip creating it altogether.
         internal static void CloseWalking(ref PathSpecification spec)
         {
             if ((spec.m_Methods & PathMethod.Pedestrian) == 0) return;
@@ -20,27 +20,68 @@ namespace BakaDontJaywalk
                 spec.m_Methods &= ~PathMethod.Pedestrian;
         }
 
+        private static bool Filter(Entity owner, in NativeParallelHashSet<Entity> blocked,
+            ref PathSpecification primary, ref PathSpecification secondary)
+        {
+            if (((primary.m_Methods | secondary.m_Methods) & PathMethod.Pedestrian) == 0 ||
+                !blocked.Contains(owner)) return false;
+            CloseWalking(ref primary);
+            CloseWalking(ref secondary);
+            return true;
+        }
+
+        // Only the queue owns the action arrays. Chain the filter to the producer
+        // and hand the new dependency to the game instead of waiting on the main thread.
+        private struct FilterCreates : IJob
+        {
+            [ReadOnly] public NativeParallelHashSet<Entity> Blocked;
+            public NativeArray<CreateActionData> Batch;
+            public NativeList<Entity> Hits;
+            public void Execute()
+            {
+                for (int i = 0; i < Batch.Length; i++)
+                {
+                    var edge = Batch[i];
+                    if (!Filter(edge.m_Owner, Blocked, ref edge.m_Specification, ref edge.m_SecondarySpecification)) continue;
+                    Batch[i] = edge;
+                    Hits.Add(edge.m_Owner);
+                }
+            }
+        }
+
+        private struct FilterUpdates : IJob
+        {
+            [ReadOnly] public NativeParallelHashSet<Entity> Blocked;
+            public NativeArray<UpdateActionData> Batch;
+            public NativeList<Entity> Hits;
+            public void Execute()
+            {
+                for (int i = 0; i < Batch.Length; i++)
+                {
+                    var edge = Batch[i];
+                    if (!Filter(edge.m_Owner, Blocked, ref edge.m_Specification, ref edge.m_SecondarySpecification)) continue;
+                    Batch[i] = edge;
+                    Hits.Add(edge.m_Owner);
+                }
+            }
+        }
+
         [HarmonyPatch(typeof(PathfindQueueSystem), nameof(PathfindQueueSystem.Enqueue),
             new[] { typeof(CreateAction), typeof(JobHandle) })]
         internal static class OnCreateEdges
         {
             [HarmonyPrefix]
-            internal static void Prefix(PathfindQueueSystem __instance, CreateAction __0, JobHandle __1)
+            internal static void Prefix(PathfindQueueSystem __instance, CreateAction __0, ref JobHandle __1)
             {
                 var rules = __instance.World.GetExistingSystemManaged<Crossings>();
-                if (rules == null || !rules.HasRules) return;
-                __1.Complete();
-                var batch = __0.m_CreateData;
-                for (int i = 0; i < batch.Length; i++)
+                if (rules == null || __0.m_CreateData.Length == 0 || !rules.TryGetBlocked(out var blocked)) return;
+                var hits = new NativeList<Entity>(Allocator.Persistent);
+                try
                 {
-                    var edge = batch[i];
-                    if (((edge.m_Specification.m_Methods | edge.m_SecondarySpecification.m_Methods)
-                         & PathMethod.Pedestrian) == 0 || !rules.BlocksLane(edge.m_Owner)) continue;
-                    CloseWalking(ref edge.m_Specification);
-                    CloseWalking(ref edge.m_SecondarySpecification);
-                    rules.GraphClosed(edge.m_Owner);
-                    batch[i] = edge;
+                    __1 = new FilterCreates { Blocked = blocked, Batch = __0.m_CreateData, Hits = hits }.Schedule(__1);
                 }
+                catch { hits.Dispose(); throw; }
+                rules.TrackBatch(__instance, true, __1, hits);
             }
         }
 
@@ -49,22 +90,17 @@ namespace BakaDontJaywalk
         internal static class OnUpdateEdges
         {
             [HarmonyPrefix]
-            internal static void Prefix(PathfindQueueSystem __instance, UpdateAction __0, JobHandle __1)
+            internal static void Prefix(PathfindQueueSystem __instance, UpdateAction __0, ref JobHandle __1)
             {
                 var rules = __instance.World.GetExistingSystemManaged<Crossings>();
-                if (rules == null || !rules.HasRules) return;
-                __1.Complete();
-                var batch = __0.m_UpdateData;
-                for (int i = 0; i < batch.Length; i++)
+                if (rules == null || __0.m_UpdateData.Length == 0 || !rules.TryGetBlocked(out var blocked)) return;
+                var hits = new NativeList<Entity>(Allocator.Persistent);
+                try
                 {
-                    var edge = batch[i];
-                    if (((edge.m_Specification.m_Methods | edge.m_SecondarySpecification.m_Methods)
-                         & PathMethod.Pedestrian) == 0 || !rules.BlocksLane(edge.m_Owner)) continue;
-                    CloseWalking(ref edge.m_Specification);
-                    CloseWalking(ref edge.m_SecondarySpecification);
-                    rules.GraphClosed(edge.m_Owner);
-                    batch[i] = edge;
+                    __1 = new FilterUpdates { Blocked = blocked, Batch = __0.m_UpdateData, Hits = hits }.Schedule(__1);
                 }
+                catch { hits.Dispose(); throw; }
+                rules.TrackBatch(__instance, false, __1, hits);
             }
         }
     }

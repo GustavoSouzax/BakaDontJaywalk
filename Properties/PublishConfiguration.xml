@@ -1,26 +1,67 @@
 <Publish>
+  <ModId Value="171798" />
   <DisplayName Value="Baka! Don’t Jaywalk!" />
-  <ShortDescription Value="Choose where pedestrians can cross. Block individual crosswalks at intersections or crossings along a road segment." />
+  <ShortDescription Value="Choose where pedestrians can cross. Block individual crosswalks, whole intersections or crossings along road segments." />
   <LongDescription>## English (US)
 
-Interface languages: English and Brazilian Portuguese.
+With **Baka! Don’t Jaywalk!**, you can restrict crossings on road segments where pedestrians keep crossing even without a marked crosswalk. At intersections, you can block individual crosswalks while keeping others open or block all crosswalks at once.
 
-With Baka! Don't Jaywalk!, you choose where pedestrians can cross in Cities: Skylines II. Block a single crosswalk while keeping the others open, or restrict crossings along a road segment.
+Point at a crosswalk or road segment to highlight it. Restrictions appear in red while the tool is open and are saved with your city.
 
-The tool highlights the crosswalk or road segment under your cursor in cyan. Blocked crossings and segments appear in red while the tool is open. Restrictions are saved with your city.
+Enable drag mode to edit multiple road segments at once. You can also undo changes, restore crossings along a road segment and at both ends, or remove all restrictions across your city.
 
-When you block a crossing, the mod asks affected pedestrians to find a new route. Anyone already crossing can finish. To direct pedestrians to a footbridge, connect both ends to the sidewalks.
+When you block a crossing, the mod requests a new route for affected pedestrians. Anyone who has already started crossing can finish. To direct pedestrians to a footbridge, connect both ends to the sidewalks.
+
+**Default controls**
+
+- **F6** — Open or close the tool.
+- **Left-click** — Apply the selected action.
+- **Right-click** — Remove a restriction.
+- **Drag the title bar** — Move the panel. Its position is saved on this computer.
+- **Double-click the title bar** — Restore the default panel position.
+- **Ctrl+Z** — Undo the last change while the tool is open.
+- **Esc** — Exit the tool.
+
+In **Options → Baka! Don’t Jaywalk!**, open **Shortcuts** to change F6 and Ctrl+Z. Under **General → Language**, you can follow the game language or choose a different language for the mod.
+
+**Performance**
+
+If many routes need to be recalculated at once, the simulation may slow down temporarily.
+
+**Languages**
+
+English, Brazilian Portuguese, Spanish, German, French, Italian, Polish, Russian, Japanese, Korean, Simplified Chinese and Traditional Chinese.
 
 ## Português (Brasil)
 
-Idiomas da interface: inglês e português brasileiro.
+Com o **Baka! Don’t Jaywalk!**, você pode restringir travessias em trechos de rua onde os pedestres insistem em atravessar mesmo sem faixa. Nos cruzamentos, dá para bloquear uma faixa específica e manter as outras livres ou bloquear todas as faixas de uma vez.
 
-Com o Baka! Don't Jaywalk!, você escolhe onde os pedestres podem atravessar em Cities: Skylines II. Dá para bloquear uma única faixa e manter as outras livres, ou restringir as travessias ao longo de um trecho de rua.
+Aponte para uma faixa ou trecho de rua para destacá-lo. As restrições aparecem em vermelho enquanto a ferramenta está aberta e ficam salvas com a cidade.
 
-A ferramenta identifica a faixa ou o trecho sob o cursor e destaca a seleção em ciano. Os bloqueios aparecem em vermelho enquanto a ferramenta está aberta e ficam salvos com a cidade.
+Ative o modo de arrastar para editar vários trechos de uma vez. Você também pode desfazer alterações, restaurar as travessias de um trecho e de suas duas extremidades ou remover todas as restrições da cidade.
 
-Ao aplicar um bloqueio, o mod solicita uma nova rota para os pedestres afetados. Quem já começou a atravessar pode terminar. Se quiser direcionar os pedestres para uma passarela, conecte as duas extremidades às calçadas.</LongDescription>
-  <ModVersion Value="0.2.5" />
+Ao bloquear uma travessia, o mod pede uma nova rota aos pedestres afetados. Quem já começou a atravessar pode terminar. Se quiser direcionar os pedestres para uma passarela, conecte as duas extremidades às calçadas.
+
+**Controles padrão**
+
+- **F6** — Abrir ou fechar a ferramenta.
+- **Clique esquerdo** — Aplicar a ação selecionada.
+- **Clique direito** — Remover uma restrição.
+- **Arrastar a barra de título** — Mover o painel. A posição fica salva neste computador.
+- **Clique duplo na barra de título** — Restaurar a posição padrão do painel.
+- **Ctrl+Z** — Desfazer a última alteração com a ferramenta aberta.
+- **Esc** — Sair da ferramenta.
+
+Em **Opções → Baka! Don’t Jaywalk!**, abra **Atalhos** para alterar F6 e Ctrl+Z. Em **Geral → Idioma**, você pode acompanhar o idioma do jogo ou escolher outro só para o mod.
+
+**Desempenho**
+
+Se muitas rotas precisarem ser recalculadas ao mesmo tempo, a simulação pode ficar mais lenta temporariamente.
+
+**Idiomas**
+
+Inglês, português brasileiro, espanhol, alemão, francês, italiano, polonês, russo, japonês, coreano, chinês simplificado e chinês tradicional.</LongDescription>
+  <ModVersion Value="0.3.0" />
   <Dependency Id="74417" />
   <Tag Value="Code Mod" />
   <GameVersion Value="1.7.0f1" />
@@ -30,4 +71,7 @@ Ao aplicar um bloqueio, o mod solicita uma nova rota para os pedestres afetados.
   <Screenshot Value="Properties/03-bloqueios-visiveis.jpg" />
   <Screenshot Value="Properties/04-trecho-passarela.jpg" />
   <ExternalLink Type="github" Url="https://github.com/GustavoSouzax/BakaDontJaywalk" />
+  <ChangeLog>The tool and its settings now support 12 languages. Choose a language or follow the game, and customize the shortcuts to toggle the tool and undo edits in Options. The panel can now be moved and remembers its position on this computer. Added drag editing, undo, intersection blocking, a citywide reset with confirmation and filtered connection counts. Improved crossing detection, restoration of short road segments and route reviews in batches.
+
+A ferramenta e suas configurações agora estão disponíveis em 12 idiomas. Nas opções do jogo, escolha um idioma ou acompanhe o do jogo e personalize os atalhos para abrir ou fechar a ferramenta e desfazer alterações. Agora você pode mover o painel e a posição fica salva neste computador. Adicionamos edição por arrasto, desfazer, bloqueio por cruzamento, restauração da cidade com confirmação e contagem de conexões filtradas. Melhoramos a detecção de travessias, a restauração de trechos curtos e a revisão de rotas em lotes.</ChangeLog>
 </Publish>
